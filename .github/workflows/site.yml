@@ -1,0 +1,45 @@
+name: Publish WYE
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: SHA-256
+        type: string
+        required: true
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: wye-pages
+jobs:
+  site:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Verify preview
+        env:
+          LINKS: ${{ secrets.PREVIEW_LINKS }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          set -eu
+          [[ "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          cd "$RUNNER_TEMP"
+          while IFS= read -r url; do
+            [ -n "$url" ] || continue
+            [[ "$url" == https://release-assets.githubusercontent.com/* ]]
+            curl --proto '=https' --fail --silent --retry 3 "$url" -o part
+            cat part >> site.zip
+          done <<< "$LINKS"
+          echo "$DIGEST  site.zip" | sha256sum --check -
+          unzip -q site.zip -d "$GITHUB_WORKSPACE/public"
+          test -f "$GITHUB_WORKSPACE/public/index.html"
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: public
+          retention-days: 1
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
