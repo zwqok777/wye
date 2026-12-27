@@ -29,6 +29,7 @@ jobs:
           [[ "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
           cd "$RUNNER_TEMP"
           while IFS= read -r url; do
+            url="${url%$'\r'}"
             [ -n "$url" ] || continue
             [[ "$url" == https://release-assets.githubusercontent.com/* ]]
             curl --proto '=https' --fail --silent --retry 3 "$url" -o part
